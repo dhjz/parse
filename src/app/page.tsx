@@ -226,7 +226,7 @@ export default function Home() {
                         <h3 className="font-semibold text-red-400 mb-1">解析失败</h3>
                         <p className="text-sm text-red-300/80">{error}</p>
                         <p className="text-xs text-muted mt-3 leading-relaxed">
-                          遇到问题？关注公众号「神族九帝」并给公众号发消息，
+                          遇到问题？关注公众号「明月之家」并给公众号发消息，
                           向站长反馈失败链接，我们会尽快排查处理。
                         </p>
                       </div>
@@ -356,7 +356,7 @@ export default function Home() {
                 name: "短视频怎么去水印下载？",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "复制视频分享链接或完整分享文案，粘贴到神族九帝输入框，输入访问密码登录后点击解析即可获得无水印视频下载地址，全程免费在线使用，无需安装软件。",
+                  text: "复制视频分享链接或完整分享文案，粘贴到明月之家输入框，输入访问密码登录后点击解析即可获得无水印视频下载地址，全程免费在线使用，无需安装软件。",
                 },
               },
               {

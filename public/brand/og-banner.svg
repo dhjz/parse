@@ -28,7 +28,7 @@
     <path d="M210 174 L342 256 L210 338 Z" transform="translate(32 24)" fill="#fe2c55" stroke="#fe2c55" stroke-width="28" stroke-linejoin="round"/>
     <path d="M210 174 L342 256 L210 338 Z" fill="#ffffff" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
   </g>
-  <text x="472" y="290" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif" font-size="128" font-weight="700" letter-spacing="8" fill="url(#dtitle)">神族九帝</text>
+  <text x="472" y="290" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif" font-size="128" font-weight="700" letter-spacing="8" fill="url(#dtitle)">明月之家</text>
   <text x="476" y="372" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif" font-size="44" font-weight="500" letter-spacing="10" fill="#a0a0b0">短视频解析 · 24+ 平台</text>
   <text x="600" y="520" text-anchor="middle" font-family="-apple-system, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="500" letter-spacing="4" fill="#6b6b7b">parse.shenzjd.com</text>
 </svg>
