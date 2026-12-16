@@ -17,9 +17,9 @@ import {
 } from "@/lib/api-utils";
 import { normalizeResult } from "@/lib/normalize-result";
 import { recordParse } from "@/lib/analytics";
-import { getWxAuthCredential, checkWxAuthToken } from "@/lib/wx-auth-guard";
 import { honeypotResponse } from "@/lib/honeypot";
 import { getResultCache, putResultCache, resultStale } from "@/lib/result-cache";
+import { isAuthenticated } from "@/lib/password-auth";
 
 /**
  * 安全的状态码 - 确保在 200-599 范围内
@@ -76,8 +76,8 @@ const ROUTE_DOMAIN_MAP: Record<string, { name: string; hosts: string[] }> = {
   qsmusic: { name: "汽水音乐", hosts: ["music.douyin.com", "qishui.douyin.com"] },
 };
 
-// 需强制微信认证的解析类路由 = 23 个平台专用接口 + 统一入口 /api/parse。
-// health/stats/image/engines 等非解析接口是原生路由（不经本中间件），天然不受影响。
+// 需密码登录的解析类路由 = 平台专用接口 + 统一入口 /api/parse。
+// health/stats/image/engines/auth 等非解析接口是原生路由（不经本中间件），天然不受影响。
 const AUTH_REQUIRED_ROUTES = new Set<string>([
   ...Object.keys(ROUTE_DOMAIN_MAP),
   "parse",
@@ -85,42 +85,24 @@ const AUTH_REQUIRED_ROUTES = new Set<string>([
 
 export interface ParseAccessResult {
   allowed: boolean;
-  /** allowed=false 时的 HTTP 状态与提示文案（调用方负责写响应与日志） */
+  /** allowed=false 时的 HTTP 状态与提示文案 */
   status: number;
   message: string;
-  /** 认证通过时的用户凭证（调用方如需按用户维度处理可复用），未通过为 null */
-  token: string | null;
 }
 
 /**
- * 解析接口的访问门禁（微信认证）。
- * 抽成导出函数是为了让 `/api/parse?source=&id=` 那条旁路也能复用同一口径——
- * 该分支历史上完全没有鉴权，既是「登录才能解析」的漏洞，也是各类门禁的旁路。
+ * 解析接口的访问门禁（密码登录会话）。
+ * 抽成导出函数是为了让 `/api/parse?source=&id=` 那条旁路也能复用同一口径。
  */
-export async function enforceParseAccess(
-  request: Request
-): Promise<ParseAccessResult> {
-  const cred = getWxAuthCredential(request);
-  const authenticated = cred.token
-    ? await checkWxAuthToken(cred.token, { viaBearer: cred.viaBearer })
-    : false;
-  if (!authenticated) {
-    // 401 文案按凭证通道区分（2026-10-20 用户反馈：小程序用户被引导「关注公众号」）：
-    // - Cookie 通道（网页端）：网页用户确实需要关注公众号+验证码认证，维持原文案；
-    // - Bearer 通道（小程序原生 / 服务端代理）：mp-login 注册即认证、根本不存在
-    //   「未完成认证」状态，401 只可能是 token 失效（重登可自愈）或 wx-auth 瞬时
-    //   异常（fail-closed），引导关注公众号是完全错误的死胡同文案。
-    const isBearerChannel = cred.viaBearer;
-    return {
-      allowed: false,
-      status: 401,
-      message: isBearerChannel
-        ? "登录状态已失效，请退出小程序重新进入后重试"
-        : "请先关注公众号「神族九帝」并完成认证后使用解析功能",
-      token: null,
-    };
+export async function enforceParseAccess(request: Request): Promise<ParseAccessResult> {
+  if (await isAuthenticated(request)) {
+    return { allowed: true, status: 200, message: "" };
   }
-  return { allowed: true, status: 200, message: "", token: cred.token };
+  return {
+    allowed: false,
+    status: 401,
+    message: "请先输入访问密码登录后使用解析功能",
+  };
 }
 
 // 通用 API 处理函数
@@ -317,16 +299,14 @@ export const createApiHandler = (
       }
     }
 
-    // 解析类接口强制微信认证（登录才能解析）：
-    // 读取 SDK 写入的 wxauth-token Cookie → 远程校验（10 分钟缓存）→ 未认证 401。
-    // 豁免：非解析类接口（health/stats/image/engines 等原生路由不经本中间件）、
-    // VITEST 测试环境。
+    // 解析类接口要求密码登录（未登录返回 401）；VITEST 单元测试环境豁免。
+    // 放在共享结果缓存之前，未登录请求不消费缓存也不触发真实解析。
     if (process.env.VITEST !== "true" && AUTH_REQUIRED_ROUTES.has(routeName)) {
       const access = await enforceParseAccess(request);
       if (!access.allowed) {
-        logParse("failed", access.status, Date.now() - startTime, "未完成微信认证");
+        logParse("failed", access.status, Date.now() - startTime, "未登录");
         logger.warn(
-          `未认证解析被拒绝: route=${routeName} ip=${clientIP} url=${sanitizedUrl.substring(0, 100)}`
+          `未登录解析被拒绝: route=${routeName} ip=${clientIP} url=${sanitizedUrl.substring(0, 100)}`
         );
         return Response.json(
           errorResponse(access.message, access.status),
@@ -338,8 +318,7 @@ export const createApiHandler = (
       }
     }
 
-    // 统一入口的共享结果缓存：放在认证之后（未认证用户不消费缓存）。
-    // 命中先探测主直链，明确死链（签名过期）视为未命中走重新解析，
+    // 共享结果缓存：命中先探测主直链，明确死链（签名过期）视为未命中走重新解析，
     // 避免把过期直链发给前端黑屏
     if (sharedCache) {
       const cachedResult = await getResultCache(sanitizedUrl);
@@ -370,9 +349,9 @@ export const createApiHandler = (
       }
     }
 
-    // 计费/配额门禁已全部下线（2026-09-23 移除积分计费）：认证之后直接解析，
-    // 不做任何次数或余额校验。历史上这里先后有过「登录免费配额 + 广告解锁」与
-    // 「每次解析扣 1 积分」两版门禁，均已移除；缓存命中与真实解析一视同仁。
+    // 登录校验已在上方完成；此处不做任何计费/配额校验：解析完全免费且不限次数。
+    // 历史上先后有过「登录免费配额 + 广告解锁」「每次解析扣 1 积分」两版门禁，
+    // 均已移除；缓存命中与真实解析一视同仁。
     try {
       logger.log(`Parsing URL: ${sanitizedUrl.substring(0, 80)}...`);
       const rawResult = await parseFunction(sanitizedUrl);

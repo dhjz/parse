@@ -10,13 +10,13 @@ import {
   detectPlatform,
   hasValidVideoUrl,
 } from "@/utils/share";
-import { showWxAuth } from "@/lib/wx-auth-client";
 // 广告弹窗暂时下线：产品口径改为「完全放开让用户用」，弹窗相关代码先注释保留，
 // 恢复时取消下方注释（并恢复 countSuccessAndMaybePopup 定义与成功分支的调用）。
 // import { unlockByAd } from "@/lib/floating-unlock-client";
 // import { floatingUnlockConfig } from "@/config/floating-unlock";
 import PlatformIcon from "@/components/PlatformIcon";
 import { toFrontendPlatform } from "@/utils/platform-map";
+import { useAuth } from "@/components/AuthProvider";
 
 interface VideoParserFormProps {
   onResult: (data: ApiResponse | null, errorMsg: string) => void;
@@ -130,6 +130,7 @@ export default function VideoParserForm({
   const [hasResult, setHasResult] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const { requireLogin } = useAuth();
 
   // 请求生命周期管理：避免重复请求、卸载后仍执行
   const abortRef = useRef<AbortController | null>(null);
@@ -162,9 +163,9 @@ export default function VideoParserForm({
     async (url: string, platform: VideoPlatformKey | "auto", retryCount = 0) => {
       if (!url) return;
 
-      // 微信强制关注：每次发起解析都弹出（不可关闭），关注验证通过后才继续解析
-      const authed = await showWxAuth();
-      if (!authed) return; // 未完成关注则不发起解析（required=true 下理论上无法跳过）
+      // 首次使用需密码登录；登录成功（或已登录）后继续解析
+      const authed = await requireLogin();
+      if (!authed) return;
 
       const cacheKey = `${platform}:${url}`;
 
@@ -243,7 +244,7 @@ export default function VideoParserForm({
         }
       }
     },
-    [onResult, setLoading]
+    [onResult, setLoading, requireLogin]
   );
 
   // 防抖解析：每次先清掉前一个定时器，避免连续输入触发多次请求

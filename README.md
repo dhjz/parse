@@ -67,8 +67,23 @@ npm test         # 单元测试
 
 ```bash
 docker pull ghcr.io/wu529778790/parse.shenzjd.com:latest
-docker run --name parse -p 3000:3000 -d ghcr.io/wu529778790/parse.shenzjd.com:latest
+docker run --name parse -p 3000:3000 -e LOGIN_PASSWORD=你的密码 -d ghcr.io/wu529778790/parse.shenzjd.com:latest
 ```
+
+## 设置访问密码
+
+解析接口需要先输入访问密码登录（登录后 30 天内免登录）。密码通过环境变量 `LOGIN_PASSWORD` 配置，公网部署请务必设置自定义密码；修改环境变量后旧登录状态会自动失效。
+
+- **Vercel**：进入项目 **Settings → Environment Variables**，新增 `LOGIN_PASSWORD`，填入你的密码，选择对应环境后重新部署。
+- **Cloudflare Workers**：进入 Worker 的 **Settings → Variables and Secrets**，新增 `LOGIN_PASSWORD`，填入你的密码后重新部署。
+- **Docker**：启动时通过 `-e LOGIN_PASSWORD=你的密码` 传入（或在 `.env` 文件中配置）。
+- **本地开发**：在项目根目录 `.env` 中添加：
+
+  ```env
+  LOGIN_PASSWORD=你的密码
+  ```
+
+> 兼容旧变量名 `ACCESS_PASSWORD`。
 
 ## 测试
 

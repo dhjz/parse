@@ -258,14 +258,11 @@ export async function GET(request) {
       );
     }
 
-    // 与统一入口同口径：微信认证（无任何计费/配额校验）。
-    // 此前本分支没有任何鉴权（历史上是给小程序预留的），既是「登录才能解析」的旁路，
-    // 也是绕过门禁的口子；2026-09-18 收口到与 /api/parse?url= 一致的认证链路
-    //（小程序带 Bearer token 同样能过，无需身份特判）。
+    // 与统一入口同口径：密码登录会话校验（VITEST 测试环境豁免）。
     if (process.env.VITEST !== "true") {
       const access = await enforceParseAccess(request);
       if (!access.allowed) {
-        logger.warn(`未认证解析被拒绝(source+id): ip=${clientIP}`);
+        logger.warn(`未登录解析被拒绝(source+id): ip=${clientIP}`);
         return Response.json(errorResponse(access.message, access.status), {
           status: safeStatus(access.status),
           headers: corsHeaders,

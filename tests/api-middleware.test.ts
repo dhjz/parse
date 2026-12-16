@@ -191,4 +191,24 @@ describe("api-middleware", () => {
     expect(res.status).toBe(200);
     expect(parseSpy).toHaveBeenCalledTimes(1);
   });
+
+  it("测试环境（VITEST=true）豁免登录校验：未携带凭证也可直接解析", async () => {
+    const originalFetch = global.fetch;
+    const fetchSpy = vi.fn();
+    global.fetch = fetchSpy;
+    try {
+      const parseSpy = vi.fn().mockResolvedValue({ code: 1, msg: "ok" });
+      const handler = createApiHandler(parseSpy, { shouldCache: false });
+
+      const req = new Request("http://127.0.0.1/api/parse?url=https://www.bilibili.com/video/BV1xx411c7mD");
+      const res = await handler(req);
+
+      expect(res.status).toBe(200);
+      expect(parseSpy).toHaveBeenCalledTimes(1);
+      // 不应再发起外部认证服务请求
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });
